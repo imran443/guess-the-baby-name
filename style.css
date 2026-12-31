@@ -294,7 +294,7 @@ h1, h2, h3, p { margin: 0; }
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  padding: 0 20px 8px;
+  padding: 0 10px 8px;
   text-align: center;
 }
 
@@ -311,6 +311,11 @@ h1, h2, h3, p { margin: 0; }
 .primary { border: 0; background: #467a41; color: #fff; }
 :root[data-contrast="high"] .primary { background: #b4530f; }
 .secondary { border: 1px solid var(--tile-filled); background: transparent; }
+
+.panel-actions, .confirm-actions, .reveal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.panel-actions { justify-content: center; }
+.panel-actions button { padding-left: 12px; padding-right: 12px; }
+#game h1:focus { outline: none; }
 
 /* ---------- Dialogs ---------- */
 
@@ -393,7 +398,10 @@ dialog::backdrop { background: var(--overlay); }
 .switch[aria-checked="true"], :root[data-theme="dark"] .switch[aria-checked="true"] { background: var(--correct); }
 .switch[aria-checked="true"]::after { transform: translateX(18px); }
 
-#settings-note { min-height: 1.4em; margin: 10px 0 0; font-size: 14px; font-weight: 700; }
+#settings-note { min-height: 1.4em; margin: 10px 0; font-size: 14px; font-weight: 700; }
+#settings-start-over { width: 100%; }
+.confirm-actions { margin-top: 16px; }
+.confirm-actions button { flex: 1; }
 
 /* ---------- Reveal page ---------- */
 
@@ -408,6 +416,8 @@ dialog::backdrop { background: var(--overlay); }
   line-height: 1.6;
   overflow-wrap: break-word;
 }
+
+.reveal-actions { justify-content: space-between; }
 
 .reveal-head { padding: 28px 0 26px; text-align: center; }
 

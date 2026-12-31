@@ -11,7 +11,7 @@
   <meta property="og:description" content="A little word puzzle from our family. Six tries, five letters.">
   <title>Guess the Baby Name</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%236aaa64'/%3E%3Ctext x='16' y='23' font-family='Arial' font-size='20' font-weight='bold' text-anchor='middle' fill='%23fff'%3E%3F%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
   <script>
     // Apply the saved theme before first paint.
     (function () {
@@ -27,7 +27,7 @@
   <div id="game">
     <header>
       <span class="header-spacer" aria-hidden="true"></span>
-      <h1>Guess the Baby Name</h1>
+      <h1 tabindex="-1">Guess the Baby Name</h1>
       <div class="header-buttons">
         <button type="button" class="icon-button" id="help-open" aria-label="How to play" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1-1.4 2.1"/><path d="M12 17.2v.3"/></svg>
@@ -49,7 +49,10 @@
         <div id="keyboard" role="group" aria-label="Keyboard"></div>
         <div id="panel" class="off">
           <p id="panel-text"></p>
-          <button type="button" class="primary" id="panel-button"></button>
+          <div class="panel-actions">
+            <button type="button" class="primary" id="panel-button"></button>
+            <button type="button" class="secondary start-over" id="panel-start-over" aria-haspopup="dialog" hidden>Start over</button>
+          </div>
         </div>
       </div>
     </main>
@@ -57,7 +60,10 @@
 
   <div id="reveal" hidden>
     <main class="reveal-inner">
-      <button type="button" class="secondary back-button">Back to the board</button>
+      <div class="reveal-actions">
+        <button type="button" class="secondary back-button">Back to the board</button>
+        <button type="button" class="secondary start-over" aria-haspopup="dialog">Start over</button>
+      </div>
       <header class="reveal-head">
         <p class="kicker">Our baby&#8217;s name is</p>
         <h2 id="reveal-name" tabindex="-1"></h2>
@@ -118,14 +124,26 @@
         <button type="button" class="switch" role="switch" id="opt-contrast" aria-labelledby="lbl-contrast" aria-checked="false"></button>
       </div>
       <p id="settings-note" role="status" aria-live="polite"></p>
+      <button type="button" class="secondary start-over" id="settings-start-over" aria-haspopup="dialog">Start over</button>
+    </div>
+  </dialog>
+
+  <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <div class="dialog-body">
+      <h2 id="confirm-title" tabindex="-1">Start over?</h2>
+      <p id="confirm-text">This clears your guesses on this device.</p>
+      <div class="confirm-actions">
+        <button type="button" class="primary" id="confirm-yes">Start over</button>
+        <button type="button" class="secondary" id="confirm-no">Cancel</button>
+      </div>
     </div>
   </dialog>
 
   <div id="announcer" class="sr-only" aria-live="polite"></div>
   <noscript><p class="noscript">Please turn on JavaScript to play.</p></noscript>
 
-  <script src="words.js"></script>
-  <script src="reveal.js"></script>
-  <script src="game.js"></script>
+  <script src="words.js?v=3"></script>
+  <script src="reveal.js?v=3"></script>
+  <script src="game.js?v=3"></script>
 </body>
 </html>

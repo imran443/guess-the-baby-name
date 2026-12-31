@@ -37,6 +37,9 @@
   var announcer = $('announcer');
   var helpDialog = $('help');
   var settingsDialog = $('settings');
+  var confirmDialog = $('confirm');
+  var titleEl = gameEl.querySelector('h1');
+  var panelStartOver = $('panel-start-over');
 
   var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -79,6 +82,9 @@
   var state = loadGame();
   var current = '';
   var busy = false;
+  var gameId = 0; // changes on starting over, so a turn still animating stops
+  var winTimer = 0;
+  var revealWaiting = false; // the win is held back while the question is open
 
   function saveGame() { store(GAME_KEY, state); }
   function savePrefs() { store(PREFS_KEY, prefs); }
@@ -273,6 +279,7 @@
     var over = isOver();
     keyboardEl.classList.toggle('off', over);
     panelEl.classList.toggle('off', !over);
+    panelStartOver.hidden = !isWon();
     if (isWon()) {
       panelText.textContent = 'You got it!';
       panelButton.textContent = 'See the announcement';
@@ -352,21 +359,26 @@
   }
 
   async function finishTurn(guess, r) {
+    var id = gameId;
     var marks = score(guess, TARGET);
     var tiles = rows[r].tiles;
 
     if (!reducedMotion()) {
       await Promise.all(tiles.map(async function (tile, c) {
         await wait(c * 300);
+        if (id !== gameId) return;
         tile.classList.remove('pop');
         tile.classList.add('flip-in');
         await wait(250);
+        if (id !== gameId) return;
         setTile(tile, guess[c], marks[c]);
         tile.classList.remove('flip-in');
         tile.classList.add('flip-out');
         await wait(250);
+        if (id !== gameId) return;
         tile.classList.remove('flip-out');
       }));
+      if (id !== gameId) return;
     } else {
       tiles.forEach(function (tile, c) { setTile(tile, guess[c], marks[c]); });
     }
@@ -386,11 +398,15 @@
           tile.classList.add('bounce');
         });
         await wait(1500);
+        if (id !== gameId) return;
       }
       busy = false;
       // A short pause so the win registers. With motion off there is no bounce,
       // so it is a little longer. The keyboard stays until the board leaves.
-      setTimeout(function () { openReveal('full'); }, reducedMotion() ? 900 : 400);
+      winTimer = setTimeout(function () {
+        if (confirmDialog.open) revealWaiting = true;
+        else openReveal('full');
+      }, reducedMotion() ? 900 : 400);
       return;
     }
 
@@ -411,6 +427,38 @@
     paintBoard();
     paintStatus();
     announce('New board. ' + hintEl.textContent);
+  }
+
+  // Asks first. Only one dialog is ever open.
+  function askStartOver() {
+    var opener = document.activeElement;
+    if (settingsDialog.open) {
+      opener = openers.get(settingsDialog);
+      closeDialog(settingsDialog);
+    }
+    openDialog(confirmDialog);
+    openers.set(confirmDialog, opener);
+  }
+
+  // Back to a first visit, keeping the preferences.
+  function startOver() {
+    gameId += 1;
+    clearTimeout(winTimer);
+    clearTimeout(toastTimer);
+    revealWaiting = false;
+    settle();
+    state = { v: 1, round: 1, guesses: [] };
+    current = '';
+    busy = false;
+    saveGame();
+    toastEl.textContent = '';
+    paintBoard();
+    if (!revealEl.hidden) switchViews(revealEl, gameEl, null, titleEl);
+    paintStatus();
+    window.scrollTo(0, 0);
+    openers.set(confirmDialog, titleEl);
+    closeDialog(confirmDialog);
+    announce('New board.');
   }
 
   // ---------- Reveal page ----------
@@ -547,7 +595,7 @@
       ], 500, delay, 'cubic-bezier(0.2, 0.6, 0.3, 1)');
     }
     var buttons = revealEl.querySelectorAll('.back-button');
-    rise(buttons[0], 550);
+    rise(revealEl.querySelector('.reveal-actions'), 550);
     rise(revealEl.querySelector('.kicker'), 550);
     rise($('reveal-script'), 650);
     rise($('reveal-say'), 750);
@@ -684,14 +732,22 @@
     }
     var opener = openers.get(dialog);
     openers.delete(dialog);
-    if (!revealEl.hidden) return; // the reveal has already taken the focus
+    // The question has taken over from this dialog, focus included.
+    if (dialog !== confirmDialog && confirmDialog.open) return;
+    // The reveal has already taken the focus.
+    if (dialog !== confirmDialog && !revealEl.hidden) return;
     if (opener && opener !== document.body && opener.focus) opener.focus({ preventScroll: true });
     else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (dialog === confirmDialog && revealWaiting) {
+      revealWaiting = false;
+      openReveal('full');
+    }
   }
 
   function setupDialog(dialog) {
     dialog.addEventListener('close', function () { afterClose(dialog); });
-    dialog.querySelector('.close').addEventListener('click', function () { closeDialog(dialog); });
+    var closeButton = dialog.querySelector('.close, #confirm-no');
+    closeButton.addEventListener('click', function () { closeDialog(dialog); });
     // A click on the dimmed backdrop closes the dialog.
     dialog.addEventListener('click', function (e) {
       if (e.target !== dialog) return;
@@ -745,11 +801,12 @@
 
   function onKeyDown(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-    if (helpDialog.open || settingsDialog.open) {
+    if (helpDialog.open || settingsDialog.open || confirmDialog.open) {
       // Native modal dialogs handle Escape themselves; this covers the fallback.
       if (e.key === 'Escape' && !helpDialog.showModal) {
         closeDialog(helpDialog);
         closeDialog(settingsDialog);
+        closeDialog(confirmDialog);
       }
       return;
     }
@@ -780,6 +837,7 @@
   buildKeyboard();
   setupDialog(helpDialog);
   setupDialog(settingsDialog);
+  setupDialog(confirmDialog);
   setupSettings();
   applyPrefs();
   paintBoard();
@@ -800,6 +858,10 @@
   Array.from(document.querySelectorAll('.back-button')).forEach(function (button) {
     button.addEventListener('click', closeReveal);
   });
+  Array.from(document.querySelectorAll('.start-over')).forEach(function (button) {
+    button.addEventListener('click', askStartOver);
+  });
+  $('confirm-yes').addEventListener('click', startOver);
   document.addEventListener('keydown', onKeyDown);
   window.addEventListener('resize', fitBoard);
   if (window.ResizeObserver) new ResizeObserver(fitBoard).observe(wrapEl);
