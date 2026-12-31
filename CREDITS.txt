@@ -1,0 +1,16 @@
+Credits
+=======
+
+Word list
+---------
+The English words accepted as guesses (words.js) are derived from the en_US
+Hunspell / OpenOffice.org spelling dictionary, 2006-02-07 release.
+
+- Word list: a subset of the English word list created by Kevin Atkinson for
+  Pspell and Aspell, covered by the GNU Lesser General Public License (LGPL).
+  https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+- Affix file: a heavily modified version of the english.aff file released as
+  part of Geoff Kuenning's Ispell, covered by the BSD license.
+
+Changes made here: only five-letter entries are used, some words have been
+removed, and names have been added.
