@@ -45,7 +45,8 @@
 
 [hidden] { display: none !important; }
 
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* The gutter keeps the page from shifting sideways when a scrollbar appears. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-gutter: stable; }
 
 body {
   margin: 0;
@@ -488,6 +489,23 @@ dd { margin-bottom: 12px; }
 #list-sources a { color: inherit; }
 
 .noscript { padding: 20px; text-align: center; }
+
+/* ---------- Changing views (animated from game.js) ---------- */
+
+/* The old view lies on top while it fades; the new one is already in place. */
+#game.leaving, #reveal.leaving {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  background: var(--bg);
+  pointer-events: none;
+}
+
+.entering { pointer-events: none; }
+/* The gliding name stays above the fading board. */
+#reveal.gliding .name-tiles { position: relative; z-index: 11; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

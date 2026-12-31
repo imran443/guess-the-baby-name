@@ -379,7 +379,7 @@
     if (isWon()) {
       var praise = ['Amazing!', 'Magnificent!', 'Impressive!', 'Splendid!', 'Great!', 'Phew!'][r];
       announce(spoken + ' You got it!');
-      toast(praise, 2000);
+      toast(praise, 3000); // long enough to fade away with the board
       if (!reducedMotion()) {
         tiles.forEach(function (tile, c) {
           tile.style.animationDelay = (c * 100) + 'ms';
@@ -387,10 +387,10 @@
         });
         await wait(1500);
       }
-      paintStatus();
       busy = false;
-      // With motion off there is no bounce, so pause briefly on the green row.
-      setTimeout(openReveal, reducedMotion() ? 900 : 200);
+      // A short pause so the win registers. With motion off there is no bounce,
+      // so it is a little longer. The keyboard stays until the board leaves.
+      setTimeout(function () { openReveal('full'); }, reducedMotion() ? 900 : 400);
       return;
     }
 
@@ -504,24 +504,154 @@
     });
   }
 
-  function openReveal() {
-    if (!isWon()) return;
+  // ---------- Changing views ----------
+
+  // Set while one view is fading into the other; calling it jumps to the end.
+  var finishSwitch = null;
+
+  function settle() { if (finishSwitch) finishSwitch(); }
+
+  // Every animation only starts from a different look and ends on the page's own
+  // styles, so cancelling it (or never running it) leaves everything visible.
+  function play(animations, element, frames, duration, delay, easing, fill) {
+    animations.push(element.animate(frames, {
+      duration: duration,
+      delay: delay || 0,
+      easing: easing || 'ease',
+      fill: fill || 'backwards'
+    }));
+  }
+
+  // The five green tiles glide from the winning row into the reveal heading,
+  // then the rest of the page rises in, one piece after another.
+  function arrive(animations, sources) {
+    var targets = revealEl.querySelectorAll('.name-tiles > span');
+    if (targets.length === sources.length) {
+      Array.from(targets).forEach(function (target, i) {
+        var from = sources[i];
+        var to = target.getBoundingClientRect();
+        var x = from.left + from.width / 2 - to.left - to.width / 2;
+        var y = from.top + from.height / 2 - to.top - to.height / 2;
+        play(animations, target, [
+          { transform: 'translate(' + x + 'px, ' + y + 'px) scale(' + from.width / to.width + ')' },
+          { transform: 'none' }
+        ], 800, 80 + i * 40, 'cubic-bezier(0.6, 0, 0.2, 1)');
+      });
+    }
+
+    function rise(element, delay) {
+      if (!element || element.hidden) return;
+      play(animations, element, [
+        { opacity: 0, transform: 'translateY(14px)' },
+        { opacity: 1, transform: 'none' }
+      ], 500, delay, 'cubic-bezier(0.2, 0.6, 0.3, 1)');
+    }
+    var buttons = revealEl.querySelectorAll('.back-button');
+    rise(buttons[0], 550);
+    rise(revealEl.querySelector('.kicker'), 550);
+    rise($('reveal-script'), 650);
+    rise($('reveal-say'), 750);
+    rise($('reveal-meaning'), 850);
+    Array.from(revealEl.querySelectorAll('section:not([hidden])')).forEach(function (section, i) {
+      rise(section, 1000 + Math.min(i, 3) * 100);
+    });
+    rise(buttons[1], 1300);
+  }
+
+  // kind: 'full' right after a win, 'quick' for going back and forth, or nothing
+  // for an instant switch.
+  function switchViews(from, to, kind, focusTarget) {
+    var animate = !!kind && !reducedMotion() && !document.hidden && !!from.animate;
+    var full = animate && kind === 'full';
+    var scrolled = window.pageYOffset;
+    var width = window.innerWidth;
+    var winRow = full ? rows[state.guesses.length - 1] : null;
+    var sources = winRow ? winRow.tiles.map(function (tile) { return tile.getBoundingClientRect(); }) : null;
+    var animations = [];
+    var timer = 0;
+
+    function onResize() { if (window.innerWidth !== width) done(); }
+    function onHide() { if (document.hidden) done(); }
+
+    function done() {
+      finishSwitch = null;
+      clearTimeout(timer);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onHide);
+      from.hidden = true;
+      animations.forEach(function (animation) { animation.cancel(); });
+      from.classList.remove('leaving');
+      from.removeAttribute('aria-hidden');
+      from.inert = false;
+      from.style.top = from.style.minHeight = '';
+      to.classList.remove('entering', 'gliding');
+      if (winRow) winRow.el.style.visibility = '';
+      if (from === gameEl) {
+        // Finished CSS animations would replay when the board is shown again.
+        rows.forEach(function (row) {
+          row.el.classList.remove('shake');
+          row.tiles.forEach(function (tile) {
+            tile.classList.remove('pop', 'bounce');
+            tile.style.animationDelay = '';
+          });
+        });
+        toastEl.textContent = '';
+        paintStatus();
+      }
+    }
+
+    if (animate) {
+      // Lift the old view out of the page flow, exactly where it is, so the new
+      // one can take its place underneath.
+      var height = Math.max(from.offsetHeight, window.innerHeight + scrolled);
+      from.classList.add('leaving');
+      from.style.top = -scrolled + 'px';
+      from.style.minHeight = height + 'px';
+      to.classList.add('entering');
+      if (full) to.classList.add('gliding');
+    } else {
+      from.hidden = true;
+    }
+    to.hidden = false;
+    window.scrollTo(0, 0);
+    if (to === gameEl) fitBoard();
+    focusTarget.focus({ preventScroll: true });
+    if (!animate) return done();
+
+    from.setAttribute('aria-hidden', 'true');
+    from.inert = true;
+    finishSwitch = done;
+    window.addEventListener('resize', onResize);
+    document.addEventListener('visibilitychange', onHide);
+    // The timer, not an animation event, ends the switch.
+    timer = setTimeout(done, full ? 2000 : 240);
+
+    try {
+      play(animations, from, [{ opacity: 1 }, { opacity: 0 }], full ? 550 : 220, 0, 'ease', 'forwards');
+      if (full) {
+        winRow.el.style.visibility = 'hidden';
+        play(animations, boardEl, [{ transform: 'none' }, { transform: 'scale(0.94)' }], 550, 0, 'ease-in', 'forwards');
+        play(animations, from.querySelector('.dock'), [{ transform: 'none' }, { transform: 'translateY(32px)' }], 550, 0, 'ease-in', 'forwards');
+        arrive(animations, sources);
+      }
+    } catch (e) {
+      done();
+    }
+  }
+
+  function openReveal(kind) {
+    settle();
+    if (!isWon() || !revealEl.hidden) return;
     buildReveal();
     closeDialog(helpDialog);
     closeDialog(settingsDialog);
-    toastEl.textContent = '';
-    gameEl.hidden = true;
-    revealEl.hidden = false;
-    window.scrollTo(0, 0);
-    $('reveal-name').focus({ preventScroll: true });
+    switchViews(gameEl, revealEl, kind, $('reveal-name'));
   }
 
   function closeReveal() {
-    revealEl.hidden = true;
-    gameEl.hidden = false;
-    window.scrollTo(0, 0);
-    fitBoard();
-    panelButton.focus({ preventScroll: true });
+    settle();
+    if (revealEl.hidden) return;
+    switchViews(revealEl, gameEl, 'quick', panelButton);
   }
 
   // ---------- Dialogs and settings ----------
@@ -554,6 +684,7 @@
     }
     var opener = openers.get(dialog);
     openers.delete(dialog);
+    if (!revealEl.hidden) return; // the reveal has already taken the focus
     if (opener && opener !== document.body && opener.focus) opener.focus({ preventScroll: true });
     else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
@@ -643,6 +774,8 @@
 
   // ---------- Start ----------
 
+  // A refresh on the reveal page should open at the top.
+  if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
   buildBoard();
   buildKeyboard();
   setupDialog(helpDialog);
@@ -661,7 +794,7 @@
   $('settings-open').addEventListener('click', function () { openDialog(settingsDialog); });
   panelButton.addEventListener('click', function () {
     if (busy) return;
-    if (isWon()) openReveal();
+    if (isWon()) openReveal('quick');
     else if (isLost()) tryAgain();
   });
   Array.from(document.querySelectorAll('.back-button')).forEach(function (button) {
